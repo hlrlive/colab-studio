@@ -1,0 +1,23 @@
+# Colab Studio 开发环境配置模板
+# 复制为 env/.envdev 并填入真实值（env/.envdev 已被 .gitignore 忽略，严禁提交至 Git）
+
+DEPLOY_HOST=127.0.0.1
+DEPLOY_PORT=22
+DEPLOY_USER=root
+DEPLOY_SSH_KEY=~/.ssh/id_ed25519
+
+# Web 访问配置（开发环境使用独立端口 4781，避免与正式环境 4780 冲突）
+WEB_BASE_URL=http://127.0.0.1:4781/
+WEB_BIND_IP=127.0.0.1
+WEB_PORT=4781
+CONTAINER_PORT=4780
+
+# Docker 容器与镜像配置
+DOCKER_CONTAINER_NAME=colab-studio-dev
+DOCKER_IMAGE=colab-studio:dev
+DOCKER_DATA_DIR=/var/docker/colab-studio-dev-data
+DOCKER_REMOTE_BUILD_DIR=/tmp/colab-studio-build-dev
+
+# 无头容器 Keyring 后端配置（解决 Docker 无桌面环境 no usable keyring backend）
+COLAB_STUDIO_KEYRING_BACKEND=file
+COLAB_STUDIO_KEYRING_PASSPHRASE=your_dev_passphrase_here

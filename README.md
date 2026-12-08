@@ -84,21 +84,40 @@ make build
 
 ### Option 3: Run with Docker
 
-From the repository root, start the published GHCR image with Docker Compose.
+From the repository root, start the published GHCR image with Docker Compose:
 
 ```bash
 docker compose up -d
 ```
 
-To start the same image with Docker alone, use this command instead.
+#### Quick Start with Docker Named Volume
 
 ```bash
-docker run -d --name colab-studio --restart unless-stopped -p 127.0.0.1:4780:4780 -v colab-studio-data:/home/colab-studio ghcr.io/hlrlive/colab-studio:v0.1.0
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 127.0.0.1:4780:4780 \
+  -v colab-studio-data:/home/colab-studio \
+  ghcr.io/hlrlive/colab-studio:v0.1.1
 ```
 
-Open [http://127.0.0.1:4780](http://127.0.0.1:4780). Both commands bind port 4780 to localhost and use the `colab-studio-data` volume to retain settings, account records, per-account session files, and SSH keys across container recreation.
+#### One-Liner with Host Bind Mount (Auto UID:GID Permission Alignment)
 
-On first use, install the Colab CLI from the Accounts page. Saving Colab OAuth credentials requires a working keyring backend in the container.
+Because the container runs as non-root user `colab-studio`, mounting a host directory directly requires aligning its ownership with the container UID/GID first:
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:v0.1.1 -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 127.0.0.1:4780:4780 \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  ghcr.io/hlrlive/colab-studio:v0.1.1
+```
+
+> **Optional HTTP/HTTPS Proxy**: If your server needs a proxy to reach Google OAuth / Colab APIs, add `-e HTTP_PROXY=http://127.0.0.1:10809 -e HTTPS_PROXY=http://127.0.0.1:10809 -e NO_PROXY=127.0.0.1,localhost` to `docker run` (replace with your own proxy address).
+
+Open [http://127.0.0.1:4780](http://127.0.0.1:4780). On first use, install `google-colab-cli` from the **Accounts & Environment** page; the container ships with headless file-backed keyring support (`keyrings.alt`) out of the box.
 
 ### Frontend Development Mode
 

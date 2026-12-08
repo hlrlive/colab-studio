@@ -76,6 +76,39 @@ make build
 
 ---
 
+## Docker 快速部署
+
+### 方式一：使用 Docker 命名卷（推荐，自动处理目录权限）
+
+```bash
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 127.0.0.1:4780:4780 \
+  -v colab-studio-data:/home/colab-studio \
+  ghcr.io/hlrlive/colab-studio:v0.1.1
+```
+
+### 方式二：挂载宿主机目录（一键自动对齐 UID:GID 权限）
+
+容器以非 root 用户 `colab-studio` 运行，挂载宿主机目录前需自动对齐属主权限，避免 `.ssh` 密钥生成与 CLI 安装报 `permission denied`：
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:v0.1.1 -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 127.0.0.1:4780:4780 \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  ghcr.io/hlrlive/colab-studio:v0.1.1
+```
+
+> **可选网络代理**：若宿主机需通过代理访问 Google OAuth / Colab 接口，可在 `docker run` 中追加：
+> `-e HTTP_PROXY=http://127.0.0.1:10809 -e HTTPS_PROXY=http://127.0.0.1:10809 -e NO_PROXY=127.0.0.1,localhost`（请替换为实际代理地址）。
+> 镜像已内置无头容器文件型 Keyring 支持（`keyrings.alt`），首次启动后在「账号与环境」页一键安装 `google-colab-cli` 即可正常绑定 Google 账号。
+
+---
+
 ## MCP 接入配置
 
 在支持 Streamable HTTP（`2025-03-26`）的 Agent / IDE 中添加：

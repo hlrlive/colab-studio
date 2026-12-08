@@ -1,3 +1,27 @@
+# Environment & Secrets (NEVER commit)
+env/.envdev
+env/.envprod
+env/.ssh_key*
+.env
+.env.*
+!.env.example
+!env/*.example
+
+# Go build artifacts
+bin/
+dist/
+*.exe
+*.out
+*.test
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
+.env.*
+
 # Compiled binaries
 /colab-studio
 /colab-studio.exe
@@ -13,8 +37,3 @@ web/node_modules/
 __pycache__/
 *.py[cod]
 *.egg-info/
-
-# OS & secrets
-.DS_Store
-.env
-.env.*

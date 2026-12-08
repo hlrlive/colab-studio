@@ -383,7 +383,7 @@ func (h *HostToolchain) ProbeEnvironment(port int, keyringStatus string, keyring
 func (h *HostToolchain) InstallColabCli() (bool, []string) {
 	logs := make([]string, 0)
 	if uv := h.ResolveUvBin(); uv != "" {
-		res, err := h.RunCommand(uv, []string{"tool", "install", "google-colab-cli"}, RunOptions{Timeout: 180 * time.Second})
+		res, err := h.RunCommand(uv, []string{"tool", "install", "--with", "keyrings.alt", "google-colab-cli"}, RunOptions{Timeout: 180 * time.Second})
 		if err != nil {
 			return false, []string{err.Error()}
 		}
@@ -399,7 +399,7 @@ func (h *HostToolchain) InstallColabCli() (bool, []string) {
 	if py == "" {
 		return false, []string{"未找到 uv 或 python3"}
 	}
-	res, err := h.RunCommand(py, []string{"-m", "pip", "install", "--user", "google-colab-cli"}, RunOptions{Timeout: 180 * time.Second})
+	res, err := h.RunCommand(py, []string{"-m", "pip", "install", "--user", "google-colab-cli", "keyrings.alt"}, RunOptions{Timeout: 180 * time.Second})
 	if err != nil {
 		return false, []string{err.Error()}
 	}

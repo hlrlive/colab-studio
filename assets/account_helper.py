@@ -66,6 +66,14 @@ def _keyring():
         raise Fail("keyring_unavailable", "no keyring backend (%s)" % type(exc).__name__)
     module = type(backend).__module__ or ""
     if module.endswith(".fail") or type(backend).__name__ == "FailKeyring":
+        if os.environ.get("COLAB_STUDIO_KEYRING_BACKEND") == "file" or os.environ.get("PYTHON_KEYRING_BACKEND"):
+            try:
+                from keyrings.alt.file import PlaintextKeyring  # noqa: PLC0415
+
+                keyring.set_keyring(PlaintextKeyring())
+                return keyring
+            except Exception:  # noqa: BLE001
+                pass
         raise Fail("keyring_unavailable", "no usable keyring backend")
     return keyring
 

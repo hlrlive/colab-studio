@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
 WORKDIR /src/web
 RUN npm install --global pnpm@10
@@ -31,7 +30,9 @@ RUN apt-get update \
     && useradd --create-home --uid 10001 colab-studio
 COPY --from=uv /uv /usr/local/bin/uv
 COPY --from=build /out/colab-studio /usr/local/bin/colab-studio
-ENV HOME=/home/colab-studio
+ENV HOME=/home/colab-studio \
+    PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring \
+    COLAB_STUDIO_KEYRING_BACKEND=file
 USER colab-studio
 WORKDIR /home/colab-studio
 EXPOSE 4780
