@@ -1563,7 +1563,15 @@ func (b *RealBackend) StopSession(sessionName, endpoint, accountID string) (type
 			}
 		} else {
 			if err := b.cli.StopSession(sessionName, b.sessionConfigFor(accountID), oauthPath); err != nil {
-				return types.AppStateSnapshot{}, err
+				var cliErr *cli.ColabCliError
+				if errors.As(err, &cliErr) && cliErr.Kind == cli.ErrSessionGone {
+					// Fallback: session missing from local sessions.json; unassign cloud endpoint directly if known.
+					if accountID != "" && matchedSess != nil && matchedSess.Endpoint != "" {
+						_ = b.cli.RunAccountHelper("unassign", []string{accountID, matchedSess.Endpoint}, "", &struct{}{})
+					}
+				} else {
+					return types.AppStateSnapshot{}, err
+				}
 			}
 		}
 	} else if endpoint != "" && accountID != "" {
