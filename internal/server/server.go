@@ -36,6 +36,7 @@ func New(opts Options) *StudioApp {
 	mountAPIRoutes(mux, b)
 	mountMCPRoutes(mux, b)
 	mountTunnelProxyRoutes(mux, b)
+	mountWorkflowSyncRoutes(mux, b)
 	mux.Handle("/", webui.Handler())
 
 	return &StudioApp{

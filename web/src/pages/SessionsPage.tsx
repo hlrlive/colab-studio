@@ -39,6 +39,9 @@ export function SessionsPage({ state, onError, onAskStop }: Props) {
   const [busy, setBusy] = useState(false);
   const [reattaching, setReattaching] = useState(false);
   const [portInputs, setPortInputs] = useState<Record<string, number>>({});
+  const [localPortInputs, setLocalPortInputs] = useState<
+    Record<string, string>
+  >({});
 
   const handleProvision = async () => {
     setBusy(true);
@@ -303,16 +306,39 @@ export function SessionsPage({ state, onError, onAskStop }: Props) {
                           }
                           className="w-24 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 font-mono text-xs text-zinc-100"
                         />
+                        <span className="text-xs font-medium text-zinc-300">
+                          本地端口:
+                        </span>
+                        <input
+                          type="number"
+                          value={localPortInputs[s.name] ?? ""}
+                          onChange={(e) =>
+                            setLocalPortInputs((prev) => ({
+                              ...prev,
+                              [s.name]: e.target.value,
+                            }))
+                          }
+                          placeholder={String(vmPort)}
+                          className="w-24 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 font-mono text-xs text-zinc-100"
+                        />
                         <button
-                          onClick={() =>
+                          onClick={() => {
+                            const customLocal = Number(
+                              (localPortInputs[s.name] ?? "").trim(),
+                            );
                             void api
-                              .openLocalTunnel({ sessionName: s.name, vmPort })
+                              .openLocalTunnel({
+                                sessionName: s.name,
+                                vmPort,
+                                localPort:
+                                  customLocal > 0 ? customLocal : undefined,
+                              })
                               .catch((e) =>
                                 onError(
                                   e instanceof Error ? e.message : String(e),
                                 ),
-                              )
-                          }
+                              );
+                          }}
                           className="inline-flex items-center gap-1 rounded-lg bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
                         >
                           <Link2 className="h-3.5 w-3.5 text-emerald-400" />

@@ -76,6 +76,106 @@ export function DeployPage({
   const [snippetRun, setSnippetRun] = useState<PluginRun | null>(null);
   const logEndRef = useRef<HTMLDivElement | null>(null);
 
+  type DeployProfile = {
+    id: string;
+    name: string;
+    category: string;
+    pluginId: string;
+    accelerator: string;
+    inputs: Record<string, string | number | boolean>;
+  };
+  const [profiles, setProfiles] = useState<DeployProfile[]>([]);
+  const [profileCat, setProfileCat] = useState<string>("all");
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const [showProfileDetails, setShowProfileDetails] = useState<boolean>(false);
+  const [hostWorkflows, setHostWorkflows] = useState<string[]>([]);
+  const [wfSyncBusy, setWfSyncBusy] = useState<boolean>(false);
+  const [wfSyncMsg, setWfSyncMsg] = useState<string>("");
+  const pendingProfileRef = useRef<DeployProfile | null>(null);
+
+  useEffect(() => {
+    void api
+      .listProfiles()
+      .then((res) => setProfiles(res.profiles || []))
+      .catch(() => {});
+    void api
+      .listWorkflows()
+      .then((res) => setHostWorkflows(res.workflows || []))
+      .catch(() => {});
+  }, []);
+
+  const handlePullWorkflows = async () => {
+    setWfSyncBusy(true);
+    setWfSyncMsg("");
+    try {
+      const res = await api.pullWorkflows();
+      setHostWorkflows(res.workflows || []);
+      setWfSyncMsg(`已拉回 ${res.pulled.length} 个工作流到宿主机`);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWfSyncBusy(false);
+    }
+  };
+
+  const handlePushWorkflows = async () => {
+    setWfSyncBusy(true);
+    setWfSyncMsg("");
+    try {
+      const res = await api.pushWorkflows();
+      setWfSyncMsg(`已推送 ${res.pushed.length} 个工作流到 ComfyUI`);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWfSyncBusy(false);
+    }
+  };
+
+  const applyProfile = (prof: DeployProfile) => {
+    setActiveProfileId(prof.id);
+    if (prof.pluginId !== selectedPluginId) {
+      pendingProfileRef.current = prof;
+      setSelectedPluginId(prof.pluginId);
+    } else {
+      setInputs((prev) => ({ ...prev, ...prof.inputs }));
+      if (prof.accelerator) {
+        setAccelerator(prof.accelerator as Accelerator);
+      }
+    }
+  };
+
+  const handleSaveCurrentProfile = async () => {
+    if (!plugin) return;
+    const name = window.prompt("输入新预设名称（如：FLUX.2-klein-9B 写实）");
+    if (!name || !name.trim()) return;
+    const cat =
+      plugin.id.startsWith("comfyui")
+        ? "image"
+        : "text";
+    try {
+      const res = await api.saveProfile({
+        name: name.trim(),
+        category: cat,
+        pluginId: plugin.id,
+        accelerator,
+        inputs,
+      });
+      setProfiles(res.profiles || []);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleDeleteProfile = async (id: string) => {
+    try {
+      const res = await api.deleteProfile(id);
+      setProfiles(res.profiles || []);
+      if (activeProfileId === id) setActiveProfileId(null);
+    } catch (e) {
+      onError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   // Sync defaults when switching plugins
   useEffect(() => {
     if (!plugin) return;
@@ -85,8 +185,16 @@ export function DeployPage({
         next[def.id] = def.default;
       }
     }
-    setInputs(next);
-    setAccelerator(plugin.provision.accelerator);
+    const pending = pendingProfileRef.current;
+    if (pending && pending.pluginId === plugin.id) {
+      pendingProfileRef.current = null;
+      Object.assign(next, pending.inputs);
+      setInputs(next);
+      setAccelerator((pending.accelerator || plugin.provision.accelerator) as Accelerator);
+    } else {
+      setInputs(next);
+      setAccelerator(plugin.provision.accelerator);
+    }
     setMinVramMib(plugin.provision.min_vram_mib);
     setHighMem(plugin.provision.high_mem);
   }, [plugin?.id]);
@@ -271,6 +379,165 @@ export function DeployPage({
           </button>
         </div>
       )}
+
+      {/* Custom Profiles Library */}
+      <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-zinc-200">
+              模型与配置预设库
+            </span>
+            {[
+              { id: "all", label: "全部" },
+              { id: "text", label: "文本" },
+              { id: "image", label: "画图" },
+              { id: "video", label: "视频" },
+            ].map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setProfileCat(c.id)}
+                className={`rounded-lg px-2 py-0.5 text-[11px] transition ${
+                  profileCat === c.id
+                    ? "bg-amber-500/20 text-amber-300"
+                    : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {wfSyncMsg && (
+              <span className="text-[11px] text-emerald-400">{wfSyncMsg}</span>
+            )}
+            <button
+              onClick={() => void handlePullWorkflows()}
+              disabled={wfSyncBusy}
+              title="从当前运行的 ComfyUI 拉回所有工作流 JSON 到宿主机持久化保存"
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+            >
+              ↓ 拉回工作流 ({hostWorkflows.length})
+            </button>
+            <button
+              onClick={() => void handlePushWorkflows()}
+              disabled={wfSyncBusy || hostWorkflows.length === 0}
+              title="将宿主机保存的所有工作流 JSON 推回当前 ComfyUI"
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800 disabled:opacity-50"
+            >
+              ↑ 推回 VM
+            </button>
+            <button
+              onClick={() => setShowProfileDetails((v) => !v)}
+              className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 hover:bg-zinc-800"
+            >
+              {showProfileDetails ? "收起详情" : "详情列表"}
+            </button>
+            <button
+              onClick={() => void handleSaveCurrentProfile()}
+              className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-300 hover:bg-amber-500/20"
+            >
+              + 保存当前为预设
+            </button>
+          </div>
+        </div>
+        {showProfileDetails ? (
+          <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950/70">
+            <table className="w-full text-left text-[11px]">
+              <thead className="border-b border-zinc-800 text-zinc-400">
+                <tr>
+                  <th className="px-2.5 py-1.5">名称</th>
+                  <th className="px-2 py-1.5">分类</th>
+                  <th className="px-2 py-1.5">插件</th>
+                  <th className="px-2 py-1.5">推荐 GPU</th>
+                  <th className="px-2.5 py-1.5">模型 / 参数</th>
+                  <th className="px-2 py-1.5 text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/70 text-zinc-200">
+                {profiles
+                  .filter((p) => profileCat === "all" || p.category === profileCat)
+                  .map((prof) => {
+                    const summary = Object.entries(prof.inputs || {})
+                      .filter(([, v]) => v !== "" && v !== undefined)
+                      .map(([k, v]) => `${k}=${String(v)}`)
+                      .join(" · ");
+                    return (
+                      <tr
+                        key={prof.id}
+                        className={
+                          activeProfileId === prof.id
+                            ? "bg-amber-500/10"
+                            : "hover:bg-zinc-900/60"
+                        }
+                      >
+                        <td className="px-2.5 py-1.5 font-medium">{prof.name}</td>
+                        <td className="px-2 py-1.5 text-zinc-400">
+                          {prof.category === "text"
+                            ? "文本"
+                            : prof.category === "video"
+                              ? "视频"
+                              : "画图"}
+                        </td>
+                        <td className="px-2 py-1.5 font-mono text-zinc-300">
+                          {prof.pluginId}
+                        </td>
+                        <td className="px-2 py-1.5 font-mono text-amber-300">
+                          {prof.accelerator}
+                        </td>
+                        <td className="max-w-md truncate px-2.5 py-1.5 font-mono text-zinc-400" title={summary}>
+                          {summary || "-"}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                          <button
+                            onClick={() => applyProfile(prof)}
+                            className="mr-2 text-amber-300 hover:underline"
+                          >
+                            载入
+                          </button>
+                          <button
+                            onClick={() => void handleDeleteProfile(prof.id)}
+                            className="text-zinc-500 hover:text-rose-400"
+                          >
+                            删除
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {profiles
+              .filter((p) => profileCat === "all" || p.category === profileCat)
+              .map((prof) => (
+                <div
+                  key={prof.id}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                    activeProfileId === prof.id
+                      ? "border-amber-500/70 bg-amber-500/15 text-amber-200"
+                      : "border-zinc-800 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700"
+                  }`}
+                >
+                  <button
+                    onClick={() => applyProfile(prof)}
+                    className="text-left"
+                  >
+                    {prof.name}
+                  </button>
+                  <button
+                    onClick={() => void handleDeleteProfile(prof.id)}
+                    title="删除预设"
+                    className="ml-0.5 text-zinc-500 hover:text-rose-400"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+          </div>
+        )}
+      </div>
 
       {/* Main Grid: Form + Live Run View */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">

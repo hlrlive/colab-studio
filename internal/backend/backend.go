@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/base64"
@@ -12,9 +13,11 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -1711,6 +1714,38 @@ func quoteArgForSSHProxy(a string) string {
 	return string(b)
 }
 
+func (b *RealBackend) autoPushHostWorkflows(comfyBaseURL string) {
+	dir := filepath.Join(b.Host.DataDir, "workflows")
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) == 0 {
+		return
+	}
+	base := strings.TrimRight(strings.TrimSpace(comfyBaseURL), "/")
+	if base == "" {
+		return
+	}
+	client := &http.Client{Timeout: 15 * time.Second}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".json") {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		encPath := url.PathEscape("workflows/" + e.Name())
+		req, err := http.NewRequest(http.MethodPost, base+"/api/userdata/"+encPath+"?overwrite=true", bytes.NewReader(raw))
+		if err != nil {
+			continue
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := client.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}
+}
+
 func (b *RealBackend) GetTunnelLocalPort(tunnelID string) (int, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -1748,6 +1783,9 @@ func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferred
 		return types.LocalTunnel{}, errors.New("未找到 ~/.ssh/id_ed25519.pub 或 id_ecdsa.pub，请先生成 SSH 密钥")
 	}
 
+	if preferredLocalPort <= 0 && vmPort > 0 {
+		preferredLocalPort = vmPort
+	}
 	localPort, err := b.Host.FindFreeLocalPort(preferredLocalPort)
 	if err != nil {
 		return types.LocalTunnel{}, err
@@ -1791,6 +1829,10 @@ func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferred
 	}
 	_ = stdin.Close()
 
+	displayHost := bindHost
+	if displayHost == "" || displayHost == "0.0.0.0" || displayHost == "::" {
+		displayHost = "127.0.0.1"
+	}
 	tunnelID := "tun-" + randHex(4)
 	entry := &tunnelEntry{
 		info: types.LocalTunnel{
@@ -1799,7 +1841,7 @@ func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferred
 			AccountID:   accountID,
 			VMPort:      vmPort,
 			LocalPort:   localPort,
-			URL:         fmt.Sprintf("http://127.0.0.1:%d", localPort),
+			URL:         fmt.Sprintf("http://%s:%d", displayHost, localPort),
 			Status:      "starting",
 			CreatedAt:   time.Now().UTC().Format(time.RFC3339Nano),
 		},
@@ -1869,7 +1911,7 @@ func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferred
 	// Probe local forwarded port up to 15s
 	deadline := time.Now().Add(15 * time.Second)
 	connected := false
-	addr := fmt.Sprintf("127.0.0.1:%d", localPort)
+	addr := fmt.Sprintf("%s:%d", displayHost, localPort)
 	for time.Now().Before(deadline) {
 		entry.mu.Lock()
 		st := entry.info.Status
@@ -1889,6 +1931,9 @@ func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferred
 	entry.mu.Lock()
 	if connected {
 		entry.info.Status = "connected"
+		if vmPort == 8188 {
+			go b.autoPushHostWorkflows(entry.info.URL)
+		}
 	} else {
 		if entry.info.Status == "starting" {
 			entry.info.Status = "error"

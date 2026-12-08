@@ -15,8 +15,16 @@ CONTAINER_PORT=4780
 # Docker 容器与镜像配置
 DOCKER_CONTAINER_NAME=colab-studio-dev
 DOCKER_IMAGE=colab-studio:dev
+DOCKER_NETWORK_MODE=host
 DOCKER_DATA_DIR=/var/docker/colab-studio-dev-data
 DOCKER_REMOTE_BUILD_DIR=/tmp/colab-studio-build-dev
+
+# 网络代理与访问控制（占位符，按实际环境修改）
+HTTP_PROXY=http://127.0.0.1:10809
+HTTPS_PROXY=http://127.0.0.1:10809
+NO_PROXY=127.0.0.1,localhost,10.0.0.0/8,192.168.0.0/16
+COLAB_STUDIO_TUNNEL_BIND_HOST=127.0.0.1
+COLAB_STUDIO_ALLOWED_CLIENT_CIDRS=10.0.0.0/8,192.168.0.0/16
 
 # 无头容器 Keyring 后端配置（解决 Docker 无桌面环境 no usable keyring backend）
 COLAB_STUDIO_KEYRING_BACKEND=file

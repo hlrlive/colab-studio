@@ -146,12 +146,7 @@ function Invoke-PrepareArtifact {
         if ($LASTEXITCODE -ne 0) { throw "二进制传输失败" }
 
         $baseImg = "ghcr.io/hlrlive/colab-studio:v0.1.0"
-        $dfCmd = "cat <<'EOF' > '$remoteDir/Dockerfile.dev'
-FROM $baseImg
-COPY --chmod=755 colab-studio /usr/local/bin/colab-studio
-ENV PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring COLAB_STUDIO_KEYRING_BACKEND=file
-EOF
-cd '$remoteDir' && DOCKER_BUILDKIT=1 docker build -f Dockerfile.dev -t $($Ctx.DockerImage) ."
+        $dfCmd = "printf 'FROM %s\nCOPY --chmod=755 colab-studio /usr/local/bin/colab-studio\nENV PYTHON_KEYRING_BACKEND=keyrings.alt.file.PlaintextKeyring COLAB_STUDIO_KEYRING_BACKEND=file\n' '$baseImg' > '$remoteDir/Dockerfile.dev' && cd '$remoteDir' && DOCKER_BUILDKIT=1 docker build --no-cache -f Dockerfile.dev -t $($Ctx.DockerImage) ."
         Invoke-RemoteSsh -Ctx $Ctx -Command $dfCmd | Out-Null
         return
     }
@@ -203,13 +198,24 @@ function Invoke-ContainerStart {
     if (-not [string]::IsNullOrWhiteSpace($Ctx.NoProxy)) {
         $envFlags += " -e NO_PROXY=$($Ctx.NoProxy) -e no_proxy=$($Ctx.NoProxy)"
     }
+    if (-not [string]::IsNullOrWhiteSpace($Ctx.TunnelBindHost)) {
+        $envFlags += " -e COLAB_STUDIO_TUNNEL_BIND_HOST=$($Ctx.TunnelBindHost)"
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Ctx.AllowedClientCidrs)) {
+        $envFlags += " -e COLAB_STUDIO_ALLOWED_CLIENT_CIDRS=$($Ctx.AllowedClientCidrs)"
+    }
 
-    $portBinding = "$($Ctx.WebBindIp):$($Ctx.WebPort):$($Ctx.ContainerPort)"
+    $netFlag = if ($Ctx.NetworkMode -eq "host") {
+        "--network host"
+    } else {
+        "-p $($Ctx.WebBindIp):$($Ctx.WebPort):$($Ctx.ContainerPort)"
+    }
+
     $runCmd = @(
         "docker rm -f $($Ctx.ContainerName) 2>/dev/null || true;",
         "docker run -d --name $($Ctx.ContainerName)",
         "--restart unless-stopped",
-        "-p $portBinding",
+        $netFlag,
         "-v $($Ctx.DataDir):/home/colab-studio",
         $envFlags,
         $ImageToRun
@@ -268,7 +274,10 @@ $ctx = @{
     KeyringPassphrase = Get-ConfigValue $cfg "COLAB_STUDIO_KEYRING_PASSPHRASE" ""
     HttpProxy         = Get-ConfigValue $cfg "HTTP_PROXY" ""
     HttpsProxy        = Get-ConfigValue $cfg "HTTPS_PROXY" ""
-    NoProxy           = Get-ConfigValue $cfg "NO_PROXY" "127.0.0.1,localhost,10.0.0.0/8"
+    NoProxy           = Get-ConfigValue $cfg "NO_PROXY" "127.0.0.1,localhost,10.0.0.0/8,192.168.0.0/16"
+    NetworkMode       = Get-ConfigValue $cfg "DOCKER_NETWORK_MODE" "bridge"
+    TunnelBindHost    = Get-ConfigValue $cfg "COLAB_STUDIO_TUNNEL_BIND_HOST" ""
+    AllowedClientCidrs = Get-ConfigValue $cfg "COLAB_STUDIO_ALLOWED_CLIENT_CIDRS" ""
     HealthTimeoutSec  = $HealthTimeoutSec
 }
 

@@ -98,7 +98,11 @@ func mountTunnelProxyRoutes(mux *http.ServeMux, b *backend.RealBackend) {
 			jsonResponse(w, http.StatusNotFound, map[string]any{"ok": false, "error": "tunnel not found or not running"})
 			return
 		}
-		target, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", localPort))
+		targetHost := strings.TrimSpace(settings.LoadSettings(b.Host.DataDir).TunnelBindHost)
+		if targetHost == "" || targetHost == "0.0.0.0" || targetHost == "::" {
+			targetHost = "127.0.0.1"
+		}
+		target, _ := url.Parse(fmt.Sprintf("http://%s:%d", targetHost, localPort))
 		proxy := httputil.NewSingleHostReverseProxy(target)
 		proxy.FlushInterval = -1
 		origDirector := proxy.Director

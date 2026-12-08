@@ -198,6 +198,72 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  listProfiles: () =>
+    requestJson<{
+      ok: boolean;
+      profiles: Array<{
+        id: string;
+        name: string;
+        category: string;
+        pluginId: string;
+        accelerator: string;
+        inputs: Record<string, string | number | boolean>;
+      }>;
+    }>("/api/profiles"),
+  saveProfile: (profile: {
+    id?: string;
+    name: string;
+    category: string;
+    pluginId: string;
+    accelerator: string;
+    inputs: Record<string, string | number | boolean>;
+  }) =>
+    requestJson<{
+      ok: boolean;
+      profiles: Array<{
+        id: string;
+        name: string;
+        category: string;
+        pluginId: string;
+        accelerator: string;
+        inputs: Record<string, string | number | boolean>;
+      }>;
+    }>("/api/profiles", {
+      method: "POST",
+      body: JSON.stringify(profile),
+    }),
+  deleteProfile: (id: string) =>
+    requestJson<{
+      ok: boolean;
+      profiles: Array<{
+        id: string;
+        name: string;
+        category: string;
+        pluginId: string;
+        accelerator: string;
+        inputs: Record<string, string | number | boolean>;
+      }>;
+    }>(`/api/profiles/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
+  listWorkflows: () =>
+    requestJson<{ ok: boolean; workflows: string[] }>("/api/workflows"),
+  pullWorkflows: (comfyUrl?: string) =>
+    requestJson<{ ok: boolean; pulled: string[]; workflows: string[] }>(
+      "/api/workflows/pull",
+      {
+        method: "POST",
+        body: JSON.stringify(comfyUrl ? { comfyUrl } : {}),
+      },
+    ),
+  pushWorkflows: (comfyUrl?: string) =>
+    requestJson<{ ok: boolean; pushed: string[]; workflows: string[] }>(
+      "/api/workflows/push",
+      {
+        method: "POST",
+        body: JSON.stringify(comfyUrl ? { comfyUrl } : {}),
+      },
+    ),
 };
 
 export function pickText(

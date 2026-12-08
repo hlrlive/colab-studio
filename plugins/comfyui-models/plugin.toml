@@ -1,0 +1,133 @@
+api = 1
+id = "comfyui-models"
+version = "0.1.0"
+needs = ["hf_token"]
+
+[name]
+en = "ComfyUI + Auto Model Pack"
+zh-CN = "ComfyUI 图像工作流（自动下模型）"
+
+[description]
+en = "Launch ComfyUI + Manager on Colab GPU and automatically download diffusion model, uncensored text encoder, VAE, and workflow JSON into the right folders."
+zh-CN = "一键拉起 ComfyUI + Manager，并自动将底模（UNet）、无审查 Text Encoder、VAE 与工作流 JSON 下载到对应目录，换 VM 也能开箱即用。"
+
+[provision]
+accelerator = "L4"
+min_vram_mib = 0
+high_mem = false
+
+[[inputs]]
+id = "preset"
+type = "select"
+options = [
+  "flux2-klein-4b-uncensored",
+  "flux2-klein-9b-uncensored",
+  "z-image-turbo",
+  "qwen-image-2.1-turbo-uncensored",
+  "flux1-dev-abliterated",
+  "flux1-dev-abliterated-gguf",
+  "minimax-h3-sulphur3",
+  "minimax-h3-gguf",
+  "custom"
+]
+default = "flux2-klein-4b-uncensored"
+[inputs.label]
+en = "Image / Video Model Preset"
+zh-CN = "画图 / 视频预置模型组合"
+[inputs.help]
+en = "Image: flux2-klein-4b/9b, z-image-turbo, qwen-image-2.1-turbo, flux1-dev-abliterated(-gguf) · Video: minimax-h3-sulphur3 (A100-80G/H100), minimax-h3-gguf (A100)"
+zh-CN = "画图: flux2-klein-4b/9b、z-image-turbo、qwen-image-2.1-turbo-uncensored、flux1-dev-abliterated(-gguf) · 视频: minimax-h3-sulphur3(A100-80G/H100)、minimax-h3-gguf(A100)"
+
+[[inputs]]
+id = "unet_url"
+type = "text"
+[inputs.label]
+en = "Custom Diffusion Model / UNet URL or HF Repo (optional)"
+zh-CN = "自定义底模 (UNet) 直链或 HF 仓库（可选，覆盖预设）"
+[inputs.help]
+en = "Saved to models/diffusion_models/. Supports direct URL or Hugging Face repo id."
+zh-CN = "下载至 models/diffusion_models/，支持直链或 Hugging Face 仓库 ID。"
+
+[[inputs]]
+id = "text_encoder_url"
+type = "text"
+[inputs.label]
+en = "Custom Text Encoder URL or HF Repo (optional)"
+zh-CN = "自定义 Text Encoder 直链或 HF 仓库（可选，覆盖预设）"
+[inputs.help]
+en = "Saved to models/text_encoders/."
+zh-CN = "下载至 models/text_encoders/。"
+
+[[inputs]]
+id = "vae_url"
+type = "text"
+[inputs.label]
+en = "Custom VAE URL or HF Repo (optional)"
+zh-CN = "自定义 VAE 直链或 HF 仓库（可选，覆盖预设）"
+[inputs.help]
+en = "Saved to models/vae/."
+zh-CN = "下载至 models/vae/。"
+
+[[inputs]]
+id = "workflow_url"
+type = "text"
+[inputs.label]
+en = "Workflow JSON URL (optional)"
+zh-CN = "预设工作流 JSON 直链（可选）"
+[inputs.help]
+en = "Saved to user/default/workflows/ so it appears immediately in ComfyUI."
+zh-CN = "自动保存至 user/default/workflows/，打开 ComfyUI 即可直接载入。"
+
+[[inputs]]
+id = "port"
+type = "number"
+default = 8188
+min = 1024
+max = 65535
+[inputs.label]
+en = "ComfyUI port on the VM"
+zh-CN = "VM 服务端口"
+
+[[inputs]]
+id = "extra_args"
+type = "text"
+[inputs.label]
+en = "Extra main.py arguments"
+zh-CN = "额外启动参数"
+
+[run]
+script = "worker.py"
+
+[[stages]]
+id = "detect"
+[stages.label]
+en = "Check GPU"
+zh-CN = "检测 GPU 硬件"
+
+[[stages]]
+id = "install"
+[stages.label]
+en = "Install ComfyUI"
+zh-CN = "安装 ComfyUI 与依赖"
+
+[[stages]]
+id = "models"
+[stages.label]
+en = "Download models & workflow"
+zh-CN = "自动下载模型与工作流"
+
+[[stages]]
+id = "serve"
+[stages.label]
+en = "Start ComfyUI WebUI"
+zh-CN = "启动 ComfyUI Web 服务"
+
+[[endpoints]]
+id = "webui"
+port_input = "port"
+path = "/"
+health = "/system_stats"
+kind = "http"
+[endpoints.label]
+en = "ComfyUI WebUI"
+zh-CN = "ComfyUI 工作台"

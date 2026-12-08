@@ -12,6 +12,7 @@ import (
 
 	"github.com/echohuhu/colab-studio/internal/backend"
 	"github.com/echohuhu/colab-studio/internal/hf"
+	"github.com/echohuhu/colab-studio/internal/settings"
 	"github.com/echohuhu/colab-studio/internal/types"
 )
 
@@ -47,6 +48,48 @@ func readJSONBody(r *http.Request, dst any, allowEmpty bool) error {
 func mountAPIRoutes(mux *http.ServeMux, b *backend.RealBackend) {
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		jsonResponse(w, http.StatusOK, map[string]any{"ok": true, "mode": types.BackendModeReal})
+	})
+
+	mux.HandleFunc("GET /api/profiles", func(w http.ResponseWriter, _ *http.Request) {
+		jsonResponse(w, http.StatusOK, map[string]any{"ok": true, "profiles": settings.LoadProfiles(b.Host.DataDir)})
+	})
+
+	mux.HandleFunc("POST /api/profiles", func(w http.ResponseWriter, r *http.Request) {
+		var body settings.DeployProfile
+		if err := readJSONBody(r, &body, false); err != nil {
+			jsonErr(w, http.StatusBadRequest, err)
+			return
+		}
+		if strings.TrimSpace(body.Name) == "" || strings.TrimSpace(body.PluginID) == "" {
+			jsonErr(w, http.StatusBadRequest, fmt.Errorf("name and pluginId are required"))
+			return
+		}
+		if strings.TrimSpace(body.ID) == "" {
+			body.ID = fmt.Sprintf("prof-%d", time.Now().UnixMilli())
+		}
+		if strings.TrimSpace(body.Category) == "" {
+			body.Category = "image"
+		}
+		list, err := settings.UpsertProfile(b.Host.DataDir, body)
+		if err != nil {
+			jsonErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		jsonResponse(w, http.StatusOK, map[string]any{"ok": true, "profiles": list})
+	})
+
+	mux.HandleFunc("DELETE /api/profiles/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimSpace(r.PathValue("id"))
+		if id == "" {
+			jsonErr(w, http.StatusBadRequest, fmt.Errorf("missing profile id"))
+			return
+		}
+		list, err := settings.DeleteProfile(b.Host.DataDir, id)
+		if err != nil {
+			jsonErr(w, http.StatusInternalServerError, err)
+			return
+		}
+		jsonResponse(w, http.StatusOK, map[string]any{"ok": true, "profiles": list})
 	})
 
 	mux.HandleFunc("GET /api/env", func(w http.ResponseWriter, _ *http.Request) {
