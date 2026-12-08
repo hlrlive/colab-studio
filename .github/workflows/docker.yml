@@ -35,6 +35,7 @@ jobs:
           tags: |
             type=semver,pattern=v{{version}}
             type=ref,event=tag
+            type=raw,value=latest
 
       - name: Build and publish image
         id: image
