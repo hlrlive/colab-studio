@@ -103,8 +103,24 @@ docker run -d --name colab-studio \
   ghcr.io/hlrlive/colab-studio:v0.1.1
 ```
 
-> **可选网络代理**：若宿主机需通过代理访问 Google OAuth / Colab 接口，可在 `docker run` 中追加：
-> `-e HTTP_PROXY=http://127.0.0.1:10809 -e HTTPS_PROXY=http://127.0.0.1:10809 -e NO_PROXY=127.0.0.1,localhost`（请替换为实际代理地址）。
+### 方式三：挂载宿主机目录 + 网络代理版本（适合需通过代理访问 Google 的服务器）
+
+请将示例中的 `127.0.0.1:10809` 替换为你的实际代理地址：
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:v0.1.1 -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 127.0.0.1:4780:4780 \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  -e HTTP_PROXY=http://127.0.0.1:10809 \
+  -e HTTPS_PROXY=http://127.0.0.1:10809 \
+  -e NO_PROXY=127.0.0.1,localhost \
+  ghcr.io/hlrlive/colab-studio:v0.1.1
+```
+
 > 镜像已内置无头容器文件型 Keyring 支持（`keyrings.alt`），首次启动后在「账号与环境」页一键安装 `google-colab-cli` 即可正常绑定 Google 账号。
 
 ---

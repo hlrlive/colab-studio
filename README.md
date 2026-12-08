@@ -115,7 +115,23 @@ docker run -d --name colab-studio \
   ghcr.io/hlrlive/colab-studio:v0.1.1
 ```
 
-> **Optional HTTP/HTTPS Proxy**: If your server needs a proxy to reach Google OAuth / Colab APIs, add `-e HTTP_PROXY=http://127.0.0.1:10809 -e HTTPS_PROXY=http://127.0.0.1:10809 -e NO_PROXY=127.0.0.1,localhost` to `docker run` (replace with your own proxy address).
+#### One-Liner with Host Bind Mount + HTTP/HTTPS Proxy
+
+If your server needs an HTTP/HTTPS proxy to reach Google OAuth / Colab APIs, pass `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` directly (replace `127.0.0.1:10809` with your own proxy address):
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:v0.1.1 -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 127.0.0.1:4780:4780 \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  -e HTTP_PROXY=http://127.0.0.1:10809 \
+  -e HTTPS_PROXY=http://127.0.0.1:10809 \
+  -e NO_PROXY=127.0.0.1,localhost \
+  ghcr.io/hlrlive/colab-studio:v0.1.1
+```
 
 Open [http://127.0.0.1:4780](http://127.0.0.1:4780). On first use, install `google-colab-cli` from the **Accounts & Environment** page; the container ships with headless file-backed keyring support (`keyrings.alt`) out of the box.
 
