@@ -243,6 +243,8 @@ type AppSettings struct {
 	HfEndpoint             string  `json:"hfEndpoint"`
 	ProxyURL               string  `json:"proxyUrl"`
 	AutoForwardPorts       bool    `json:"autoForwardPorts"`
+	TunnelBindHost         string  `json:"tunnelBindHost"`
+	AllowedClientCidrs     string  `json:"allowedClientCidrs"`
 }
 
 type EnvironmentReport struct {

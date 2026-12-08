@@ -229,6 +229,8 @@ export interface AppSettings {
   hfEndpoint: HfEndpointPreference;
   proxyUrl: string;
   autoForwardPorts: boolean;
+  tunnelBindHost?: string;
+  allowedClientCidrs?: string;
 }
 
 export interface EnvironmentReport {

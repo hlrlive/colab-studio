@@ -135,6 +135,50 @@ docker run -d --name colab-studio \
 
 Open [http://127.0.0.1:4780](http://127.0.0.1:4780). On first use, install `google-colab-cli` from the **Accounts & Environment** page; the container ships with headless file-backed keyring support (`keyrings.alt`) out of the box.
 
+#### One-Liner with `--network host` + Proxy + Bind IP & IP Allowlist
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:latest -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  --network host \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  -e HTTP_PROXY=http://127.0.0.1:10809 \
+  -e HTTPS_PROXY=http://127.0.0.1:10809 \
+  -e NO_PROXY=127.0.0.1,localhost \
+  -e COLAB_STUDIO_TUNNEL_BIND_HOST=0.0.0.0 \
+  -e COLAB_STUDIO_ALLOWED_CLIENT_CIDRS=10.0.0.0/8,192.168.0.0/16 \
+  ghcr.io/hlrlive/colab-studio:latest
+```
+
+#### One-Liner with `-p` Port Mapping + Proxy + `/proxy/` Reverse Proxy & IP Allowlist
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:latest -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 0.0.0.0:4780:4780 \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  -e HTTP_PROXY=http://127.0.0.1:10809 \
+  -e HTTPS_PROXY=http://127.0.0.1:10809 \
+  -e NO_PROXY=127.0.0.1,localhost \
+  -e COLAB_STUDIO_TUNNEL_BIND_HOST=127.0.0.1 \
+  -e COLAB_STUDIO_ALLOWED_CLIENT_CIDRS=10.0.0.0/8,192.168.0.0/16 \
+  ghcr.io/hlrlive/colab-studio:latest
+```
+
+#### External LAN Access, Bind IP & IP Allowlist
+
+- **Built-in Reverse Proxy (`/proxy/<tunnelId>/`)**: In Docker bridge mode (only port `4780` exposed), external LAN clients can call any running Colab model API directly via `http://<HOST_IP>:4780/proxy/<tunnelId>/v1` with streaming (SSE) support — no extra random port mappings or `--net=host` required.
+- **Global Settings & Environment Variables** (precedence: `settings.json` > environment variables > defaults):
+  - `COLAB_STUDIO_TUNNEL_BIND_HOST`: SSH tunnel bind address (`127.0.0.1`, LAN IP, or `0.0.0.0`).
+  - `COLAB_STUDIO_ALLOWED_CLIENT_CIDRS`: Comma-separated allowed client IPs/CIDRs (e.g., `10.0.0.0/8,192.168.0.0/16`). Loopback (`127.0.0.1` / `::1`) is always allowed; non-matching clients receive `403 Forbidden`.
+  - Both can be configured via Docker `-e` flags on first boot and overridden live in **Watchdog & Settings** (`settings.json`).
+
 ### Frontend Development Mode
 
 When hacking on the React UI in `web/`, run the Go backend and Vite dev server together:

@@ -184,6 +184,34 @@ export function SettingsPage({ state, onError }: Props) {
             />
           </div>
 
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs text-zinc-300">
+              隧道监听绑定 IP（支持 127.0.0.1 · 指定局域网 IP · 0.0.0.0；环境变量 COLAB_STUDIO_TUNNEL_BIND_HOST 兜底，settings.json 优先）
+            </label>
+            <input
+              value={form.tunnelBindHost ?? "127.0.0.1"}
+              onChange={(e) =>
+                setForm({ ...form, tunnelBindHost: e.target.value })
+              }
+              placeholder="127.0.0.1 或 0.0.0.0"
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs text-zinc-300">
+              允许访问的来源 IP / CIDR 白名单（逗号分隔，如 127.0.0.1/32, 10.0.0.0/8, 192.168.1.50；留空不限制，环境变量 COLAB_STUDIO_ALLOWED_CLIENT_CIDRS 兜底）
+            </label>
+            <input
+              value={form.allowedClientCidrs ?? ""}
+              onChange={(e) =>
+                setForm({ ...form, allowedClientCidrs: e.target.value })
+              }
+              placeholder="留空不限制，或填写 10.0.0.0/8, 192.168.0.0/16"
+              className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100"
+            />
+          </div>
+
           <label className="inline-flex items-center gap-2 text-xs text-zinc-300 sm:col-span-2">
             <input
               type="checkbox"
@@ -193,7 +221,7 @@ export function SettingsPage({ state, onError }: Props) {
               }
               className="accent-amber-500"
             />
-            模型或插件部署就绪后，自动建立 127.0.0.1 SSH 本地端口转发
+            模型或插件部署就绪后，自动建立 SSH 本地端口转发（容器外部亦可通过 /proxy/&lt;tunnelId&gt;/v1 访问）
           </label>
         </div>
 

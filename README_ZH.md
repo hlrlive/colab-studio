@@ -123,6 +123,54 @@ docker run -d --name colab-studio \
 
 > 镜像已内置无头容器文件型 Keyring 支持（`keyrings.alt`），首次启动后在「账号与环境」页一键安装 `google-colab-cli` 即可正常绑定 Google 账号。
 
+### 方式四：`--network host` + 网络代理 + 绑定 IP / 来源 IP 白名单
+
+使用宿主机网络模式，SSH 隧道绑定 `0.0.0.0` 后局域网可直接访问转发出来的模型端口，同时开启来源 IP 白名单保护：
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:latest -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  --network host \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  -e HTTP_PROXY=http://127.0.0.1:10809 \
+  -e HTTPS_PROXY=http://127.0.0.1:10809 \
+  -e NO_PROXY=127.0.0.1,localhost \
+  -e COLAB_STUDIO_TUNNEL_BIND_HOST=0.0.0.0 \
+  -e COLAB_STUDIO_ALLOWED_CLIENT_CIDRS=10.0.0.0/8,192.168.0.0/16 \
+  ghcr.io/hlrlive/colab-studio:latest
+```
+
+### 方式五：`-p` 端口映射 + 网络代理 + `/proxy/` 反向代理 + 来源 IP 白名单
+
+仅暴露 `4780` 单端口（桥接隔离），外部局域网客户端通过 `http://<宿主机IP>:4780/proxy/<tunnelId>/v1` 访问模型 API 并受 IP 白名单保护：
+
+```bash
+mkdir -p /var/docker/colab-studio-data && \
+chown -R "$(docker run --rm --entrypoint sh ghcr.io/hlrlive/colab-studio:latest -c 'echo $(id -u):$(id -g)')" /var/docker/colab-studio-data && \
+(docker rm -f colab-studio 2>/dev/null || true) && \
+docker run -d --name colab-studio \
+  --restart unless-stopped \
+  -p 0.0.0.0:4780:4780 \
+  -v /var/docker/colab-studio-data:/home/colab-studio \
+  -e HTTP_PROXY=http://127.0.0.1:10809 \
+  -e HTTPS_PROXY=http://127.0.0.1:10809 \
+  -e NO_PROXY=127.0.0.1,localhost \
+  -e COLAB_STUDIO_TUNNEL_BIND_HOST=127.0.0.1 \
+  -e COLAB_STUDIO_ALLOWED_CLIENT_CIDRS=10.0.0.0/8,192.168.0.0/16 \
+  ghcr.io/hlrlive/colab-studio:latest
+```
+
+### 外部局域网访问、绑定 IP 与来源 IP 白名单
+
+- **主端口内置反向代理（`/proxy/<tunnelId>/`）**：在 Docker 默认桥接模式下（仅映射 `4780` 端口），外部局域网客户端可直接通过 `http://<宿主机IP>:4780/proxy/<tunnelId>/v1` 调用容器内的 Colab 模型 API（原生支持 SSE 流式输出），无需 `--net=host` 或额外映射随机端口。
+- **全局配置与环境变量（优先级：`settings.json` > 环境变量 > 默认值）**：
+  - `COLAB_STUDIO_TUNNEL_BIND_HOST`：SSH 隧道监听绑定 IP（支持 `127.0.0.1`、指定局域网 IP 或 `0.0.0.0`）。
+  - `COLAB_STUDIO_ALLOWED_CLIENT_CIDRS`：允许访问控制台、API 与 `/proxy/` 的来源 IP / CIDR 白名单（如 `10.0.0.0/8,192.168.0.0/16`，留空不限制；默认始终放行 `127.0.0.1` / `::1`，未授权来源返回 `403`）。
+  - 可在 `docker run` 中通过 `-e` 传入初始值，或在网页 **「看门狗与设置」** 中实时修改并持久化到 `settings.json`（修改后立即生效，无需重启容器）。
+
 ---
 
 ## MCP 接入配置

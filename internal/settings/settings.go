@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/echohuhu/colab-studio/internal/paths"
 	"github.com/echohuhu/colab-studio/internal/types"
@@ -36,6 +37,8 @@ func DefaultSettings() types.AppSettings {
 		HfEndpoint:             "auto",
 		ProxyURL:               "auto",
 		AutoForwardPorts:       true,
+		TunnelBindHost:         "127.0.0.1",
+		AllowedClientCidrs:     "",
 	}
 }
 
@@ -56,12 +59,21 @@ func writeJSONAtomic(filePath string, val any) error {
 
 func LoadSettings(dataDir string) types.AppSettings {
 	def := DefaultSettings()
+	if v := strings.TrimSpace(os.Getenv("COLAB_STUDIO_TUNNEL_BIND_HOST")); v != "" {
+		def.TunnelBindHost = v
+	}
+	if v := strings.TrimSpace(os.Getenv("COLAB_STUDIO_ALLOWED_CLIENT_CIDRS")); v != "" {
+		def.AllowedClientCidrs = v
+	}
 	p := paths.SettingsPath(dataDir)
 	raw, err := os.ReadFile(p)
 	if err != nil {
 		return def
 	}
 	_ = json.Unmarshal(raw, &def)
+	if strings.TrimSpace(def.TunnelBindHost) == "" {
+		def.TunnelBindHost = "127.0.0.1"
+	}
 	return def
 }
 

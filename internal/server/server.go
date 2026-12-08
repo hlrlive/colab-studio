@@ -35,11 +35,12 @@ func New(opts Options) *StudioApp {
 	mux := http.NewServeMux()
 	mountAPIRoutes(mux, b)
 	mountMCPRoutes(mux, b)
+	mountTunnelProxyRoutes(mux, b)
 	mux.Handle("/", webui.Handler())
 
 	return &StudioApp{
 		Backend: b,
-		Handler: mux,
+		Handler: ipAllowlistMiddleware(b, mux),
 	}
 }
 

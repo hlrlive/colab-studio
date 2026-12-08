@@ -1703,6 +1703,15 @@ func quoteArgForSSHProxy(a string) string {
 	return string(b)
 }
 
+func (b *RealBackend) GetTunnelLocalPort(tunnelID string) (int, bool) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if entry, ok := b.localTunnels[tunnelID]; ok && entry != nil && entry.info.LocalPort > 0 {
+		return entry.info.LocalPort, true
+	}
+	return 0, false
+}
+
 func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferredLocalPort int, accountID, cfgPath string) (types.LocalTunnel, error) {
 	b.mu.Lock()
 	var stale []*tunnelEntry
@@ -1751,9 +1760,13 @@ func (b *RealBackend) spawnLocalTunnelOnce(sessionName string, vmPort, preferred
 	if os.PathSeparator == '\\' {
 		knownHosts = "NUL"
 	}
+	bindHost := strings.TrimSpace(settings.LoadSettings(b.Host.DataDir).TunnelBindHost)
+	if bindHost == "" {
+		bindHost = "127.0.0.1"
+	}
 	sshArgs := []string{
 		"-N",
-		"-L", fmt.Sprintf("127.0.0.1:%d:127.0.0.1:%d", localPort, vmPort),
+		"-L", fmt.Sprintf("%s:%d:127.0.0.1:%d", bindHost, localPort, vmPort),
 		"-o", "ProxyCommand=" + proxyCmd,
 		"-o", "ExitOnForwardFailure=yes",
 		"-o", "ServerAliveInterval=20",
