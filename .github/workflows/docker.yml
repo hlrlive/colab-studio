@@ -49,17 +49,19 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Smoke test published image on both architectures
+        shell: bash
         env:
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}@$IMAGE_DIGEST"
           for platform in linux/amd64 linux/arm64; do
+            echo "Testing $platform"
             docker pull --platform "$platform" "$image"
             container=$(docker run --detach --platform "$platform" --publish 127.0.0.1::4780 "$image")
-            trap 'docker logs "$container"; docker rm --force "$container"' EXIT
+            trap 'docker inspect --format "{{json .State}}" "$container"; docker logs "$container"; docker rm --force "$container"' EXIT
             address=$(docker port "$container" 4780/tcp)
-            curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 "http://$address/api/health"
-            curl --fail --silent --show-error "http://$address/" | grep -F '<div id="root"></div>'
+            curl --fail --silent --show-error --max-time 5 --retry 30 --retry-all-errors --retry-delay 1 --retry-max-time 45 "http://$address/api/health"
+            curl --fail --silent --show-error --max-time 5 "http://$address/" | grep -F '<div id="root"></div>'
             docker rm --force "$container"
             trap - EXIT
           done
