@@ -1,0 +1,12 @@
+services:
+  colab-studio:
+    image: ghcr.io/hlrlive/colab-studio:v0.1.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4780:4780"
+    volumes:
+      - colab-studio-data:/home/colab-studio
+
+volumes:
+  colab-studio-data:
+    name: colab-studio-data
